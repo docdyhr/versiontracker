@@ -1,135 +1,31 @@
-# .github/workflows/dependabot-auto-merge.yml
+# Dependabot auto-merge: thin caller of the org's reusable workflow.
 #
-# Native patch-bump auto-merge for Dependabot PRs — no AI required.
-# The same workflow as httpcheck's and malwarespotter's, plus a ruff exclusion.
+# Patch updates, and minor updates of development dependencies, get
+# auto-merge (GitHub merges once the required checks on main pass). Majors
+# get the `needs-human` label. Everything else waits for review. The policy
+# and its tests live in docdyhr/.github:
+#   .github/workflows/dependabot-auto-merge.yml
 #
-# Replaces the dispatch-only caller of the Claude merger in docdyhr/.github,
-# which the org retired on 2026-10-21. Minor and major bumps still need review.
-#
-# Prerequisites:
-#   - "Allow auto-merge" must be enabled in Settings → General → Pull Requests.
-#   - Required CI checks must pass before the PR can merge (the main ruleset).
-#
-# Behaviour:
-#   - patch bump        → approve + enable auto-merge (merges when CI passes)
-#   - touches ruff      → skipped: compare `ruff check --statistics` with main
-#                         first (CLAUDE.md), since a ruff patch release can
-#                         change its default rules. Matched by whole package
-#                         name: a substring test on dependency-names also
-#                         matched trufflesecurity/trufflehog
-#   - minor/major bump  → skipped here; requires review
-#
-# Requirement-range updates (constraints.txt `>=a,<b`): fetch-metadata reads
-# previous-version from the range string (`10.0.0,>=9.1.0`) and reports
-# semver-major even for a patch, so the level is derived from the PR title's
-# old and new ranges instead. A changed upper bound counts as major. The
-# required checks install with `-c constraints.txt` (setup-python-deps), and
-# the required lint job resolves the whole file (lint.yml), so a range that
-# doesn't resolve fails them and auto-merge never lands it.
+# Needs: Settings → General → "Allow auto-merge" on, and at least one required
+# status check on main. Without a required check the reusable workflow refuses
+# to enable auto-merge, because `gh pr merge --auto` would merge before CI.
 
-name: Dependabot Patch Auto-merge
+name: Dependabot auto-merge
 
+# pull_request, not pull_request_target: a same-repo Dependabot PR gets the
+# write permissions declared below, and since 2026-12-02 GitHub blocks
+# pull_request_target on public repositories unless an event policy allows it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   auto-merge:
-    name: Auto-merge patch bump
-    runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
-
-    steps:
-      - name: Fetch Dependabot metadata
-        id: meta
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: "${{ secrets.GITHUB_TOKEN }}"
-
-      - name: Derive bump level
-        id: level
-        run: |
-          level="$META_TYPE"
-          if ! printf '%s' "$PREV" | grep -Eq '^[0-9]+(\.[0-9A-Za-z]+)*$'; then
-            # Range update: compare the bounds in "update X requirement from <old> to <new>". The
-            # title shows one manifest's range, so it is trusted only for a single-file PR.
-            level=""
-            nfiles=$(gh pr diff "$PR_URL" --name-only | grep -c . || true)
-            old=$(printf '%s' "$TITLE" | sed -nE 's/.* requirement from ([^ ]+) to ([^ ]+)( in .*)?$/\1/p')
-            new=$(printf '%s' "$TITLE" | sed -nE 's/.* requirement from ([^ ]+) to ([^ ]+)( in .*)?$/\2/p')
-            old_lo=$(printf '%s\n' "$old" | tr ',' '\n' | sed -n 's/^>=//p')
-            new_lo=$(printf '%s\n' "$new" | tr ',' '\n' | sed -n 's/^>=//p')
-            old_hi=$(printf '%s\n' "$old" | tr ',' '\n' | grep '^<' || true)
-            new_hi=$(printf '%s\n' "$new" | tr ',' '\n' | grep '^<' || true)
-            # 9.1 and 9.1.0 are the same version: drop trailing .0 components before comparing
-            while case $old_lo in *.0) true ;; *) false ;; esac; do old_lo=${old_lo%.0}; done
-            while case $new_lo in *.0) true ;; *) false ;; esac; do new_lo=${new_lo%.0}; done
-            if [ "$nfiles" != 1 ] || [ -z "$old" ] || [ -z "$new" ]; then
-              level=""
-            elif [ "$old_hi" != "$new_hi" ]; then
-              level="version-update:semver-major"
-            elif [ -n "$old_lo" ] && [ -n "$new_lo" ] && [ "$old_lo" != "$new_lo" ]; then
-              IFS=. read -r -a a <<< "$old_lo"
-              IFS=. read -r -a b <<< "$new_lo"
-              i=0
-              while [ "$i" -lt 10 ] && [ "${a[$i]:-}" = "${b[$i]:-}" ]; do i=$((i + 1)); done
-              case $i in
-                0) level="version-update:semver-major" ;;
-                1) level="version-update:semver-minor" ;;
-                10) level="" ;;
-                *) level="version-update:semver-patch" ;;
-              esac
-            fi
-          fi
-          # A PR that updates ruff waits for review. Compare whole package names: contains() on the
-          # comma-joined dependency-names is a substring test, and "trufflesecurity/trufflehog"
-          # contains "ruff". With no names at all the PR is left for review too.
-          touches_ruff=false
-          if [ -z "${DEPS//[[:space:],]/}" ]; then touches_ruff=unknown; fi
-          IFS=',' read -r -a names <<< "$DEPS"
-          for name in "${names[@]}"; do
-            name=$(printf '%s' "$name" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
-            if [ "$name" = ruff ]; then touches_ruff=true; fi
-          done
-          echo "Bump level: ${level:-unknown} (fetch-metadata: $META_TYPE, previous: $PREV, files: ${nfiles:-n/a})"
-          echo "Touches ruff: $touches_ruff (deps: $DEPS)"
-          echo "update-type=$level" >> "$GITHUB_OUTPUT"
-          echo "touches-ruff=$touches_ruff" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          META_TYPE: ${{ steps.meta.outputs.update-type }}
-          PREV: ${{ steps.meta.outputs.previous-version }}
-          TITLE: ${{ github.event.pull_request.title }}
-          DEPS: ${{ steps.meta.outputs.dependency-names }}
-
-      - name: Approve patch bump
-        if: steps.level.outputs.update-type == 'version-update:semver-patch' && steps.level.outputs.touches-ruff == 'false'
-        run: gh pr review --approve "$PR_URL"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-        continue-on-error: true
-
-      - name: Enable auto-merge for patch bump
-        if: steps.level.outputs.update-type == 'version-update:semver-patch' && steps.level.outputs.touches-ruff == 'false'
-        run: |
-          gh pr merge --auto --squash "$PR_URL"
-          echo "Auto-merge enabled for: $PR_NUMBER ($UPDATE_TYPE)"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          UPDATE_TYPE: ${{ steps.level.outputs.update-type }}
-
-      - name: Report skipped PR
-        if: steps.level.outputs.update-type != 'version-update:semver-patch' || steps.level.outputs.touches-ruff != 'false'
-        run: |
-          echo "Skipping (type=${UPDATE_TYPE:-unknown}, deps=$DEPS) — requires review."
-        env:
-          UPDATE_TYPE: ${{ steps.level.outputs.update-type }}
-          DEPS: ${{ steps.meta.outputs.dependency-names }}
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    uses: docdyhr/.github/.github/workflows/dependabot-auto-merge.yml@v1
+    permissions:
+      contents: write # merge
+      pull-requests: write # enable/disable auto-merge, add the label
+      issues: write # create the label if the repo lacks it
