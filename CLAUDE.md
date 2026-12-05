@@ -109,7 +109,8 @@ here otherwise. Where a skill disagrees with this file, this file wins:
   write report files into the repo (see "Files to Avoid Creating"), and don't change workflows, action pins or
   `.github/dependabot.yml` unless asked.
 - **Dependabot PRs.** Never merge, approve, close, enable auto-merge (`gh pr merge --auto`) or post `@dependabot`
-  commands. Patch bumps merge natively through `dependabot-auto-merge.yml`, which skips any PR touching `ruff`.
+  commands. Patch bumps (and minor dev-dependency bumps) merge natively through `dependabot-auto-merge.yml`, a
+  caller of the org workflow in `docdyhr/.github`, which skips any PR touching `ruff` and labels majors `needs-human`.
   Merging everything else is user-run (`/triage`), and a `ruff` bump needs `ruff check --statistics` compared against
   `main` first. Keep the commit prefixes in `.github/dependabot.yml`
   (`deps` for pip, `ci` for Actions, `include: "scope"`).
