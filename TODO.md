@@ -1,12 +1,12 @@
 # VersionTracker TODO
 
-## Current Status (November 2026)
+## Current Status (December 2026)
 
 ### Project Health
 
 - **Version**: 1.2.1 (stable) — PyPI, Homebrew tap, and GitHub release with Sigstore-signed assets
-- **Tests**: 2,914 passing, 16 skipped (13 ML-dep, 2 platform-guard, 1 TTY)
-- **Coverage**: 88.23% overall (floor: 85%) ✅
+- **Tests**: 2,877 passing, 16 skipped (13 ML-dep, 2 platform-guard, 1 TTY)
+- **Coverage**: 88.24% overall (floor: 85%) ✅
 - **CI/CD**: All workflows passing on main (all green)
 - **Python Support**: 3.12+ (with 3.13 compatibility)
 - **Security**: 0 dependabot alerts, 0 secret scanning alerts, 0 CodeQL findings
