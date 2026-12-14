@@ -92,7 +92,7 @@ include = [
 versiontracker = ["py.typed"]
 
 [tool.ruff]
-line-length = 120  # AI-friendly length as per CLAUDE.md guidelines
+line-length = 120
 target-version = "py312"  # Updated to match project requirements
 
 exclude = [

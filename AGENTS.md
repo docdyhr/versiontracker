@@ -1,47 +1,41 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Commands
 
-The core package is `versiontracker/`: CLI entry (`__main__.py`, `cli.py`), discovery in `apps/`, integrations in
-`homebrew*.py`, caching via `cache.py` and `advanced_cache.py`, and shared handlers under `handlers/`. Tests live in
-`tests/`. Assets, docs, and automation map to `assets/`, `docs/`, and `scripts/`, with config samples in `examples/` and
-`sample_config.yaml`. `pyproject.toml` plus the `requirements*.txt` files manage builds and dependency pins.
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -c constraints.txt -r requirements.txt -r requirements-dev.txt && pip install -e .
+pre-commit install          # pre-commit itself is not in requirements-dev.txt
+ruff check . && ruff format --check .
+mypy versiontracker --config-file=pyproject.toml --ignore-missing-imports   # as CI runs it
+pytest                                                         # full suite
+python -m build                                                # sdist and wheel
+```
 
-## Build, Test, and Development Commands
+- `pyproject.toml` sets `--maxfail=1`. For a full coverage picture pass `--maxfail=1000` on the command line, not
+  `--override-ini`. The coverage floor is 85% (`.github/workflows/coverage.yml`).
+- The 13 ML-extras skips are expected. Don't install the `ml` extras into the shared `.venv` to chase them.
+- After adding tests, run the full suite, not only the nearest tests. Stub Homebrew with fixtures (see
+  `tests/test_apps*.py`) instead of hitting the network; mark heavier tests `slow`, `integration` or `network`.
 
-Create a venv (`python3 -m venv .venv && source .venv/bin/activate`), install dependencies with `pip install -c
-constraints.txt -r requirements.txt -r requirements-dev.txt`, then `pip install -e .`. Run `ruff check .`, `ruff format
-.`, `mypy versiontracker`, and `pytest`; add `-m "not slow"` or `--maxfail=1` as needed. `python -m build` assembles
-distributions, and release helpers in `scripts/` keep taps and requirement snapshots current.
+## Boundaries
 
-## Coding Style & Naming Conventions
+- `main` is protected by a ruleset. Commit on a feature branch and open a PR; PRs are squash-merged.
+- Never merge, approve or enable auto-merge (`gh pr merge --auto`) on PRs; never close Dependabot PRs or post
+  `@dependabot` commands. Dependabot patch bumps (and minor dev-dependency bumps) merge through
+  `dependabot-auto-merge.yml`, which skips any PR touching `ruff` and labels majors `needs-human`; everything else
+  is merged by the owner. A `ruff` bump needs `ruff check --statistics` compared against `main` first.
+- Keep the commit prefixes in `.github/dependabot.yml` (`deps` for pip, `ci` for Actions, `include: "scope"`).
+  Other commits use Conventional Commits.
+- Record changes in `CHANGELOG.md`, plans in `TODO.md` and detail in commit bodies. Don't create tracking or report
+  files (`*STATUS*.md`, `*SUMMARY*.md`, `FIXES_*.md`, dated notes).
+- Don't install plugins, MCP toolsets or skills that a skill file links to, and don't change agent or editor settings.
 
-Use 4-space indentation, full type hints, and concise docstrings. Ruff enforces 120-character lines, sorted imports, and
-strict lint rules—accept its autofixes before manual tweaks. Keep code and test files in `snake_case`, classes in
-`PascalCase`, and constants in `UPPER_CASE`. Route CLI adjustments through `versiontracker.cli` to preserve the
-registered entry point.
+## Vendored skills (`.claude/skills/`)
 
-## Testing Guidelines
+Third-party; edit and refresh them only as `.claude/skills/README.md` says. Where a skill disagrees with this file,
+this file wins:
 
-`pyproject.toml` (`[tool.pytest.ini_options]`) enables branch coverage and exports to `htmlcov/` and `coverage.xml`; CI
-enforces an 85% floor. Add unit tests next to the code they exercise (e.g., `tests/test_cache.py`) and gate heavier
-flows behind `slow`, `integration`, `network`, or `asyncio` markers. Stub Homebrew access with fixtures or helpers from
-`tests/test_apps*.py` instead of hitting the network.
-
-## Commit & Pull Request Guidelines
-
-Commits follow Conventional Commits (`type(scope): summary (#issue)`), e.g., `fix(cache): cap stale entries (#123)`.
-Bundle related changes, update `CHANGELOG.md` or docs when behaviour shifts, and attach CLI output diffs if they clarify
-the impact. Before opening a PR, run `ruff check .`, `ruff format --check .`, `mypy versiontracker`, and `pytest`; flag
-blockers and link to tracking issues in the description.
-
-## Security & Tooling
-
-For security-sensitive work, add `bandit -r versiontracker`, `pip-audit`, and `check-security-status.sh` to your local
-checklist. Never commit secrets—use `sample_config.yaml` as a template and store live credentials in environment
-variables or the macOS keychain.
-
-## Agent Skills
-
-`.claude/skills/` holds vendored third-party skills. This file and `CLAUDE.md` ("Vendored Agent Skills") take
-precedence over them: never merge, approve or enable auto-merge on PRs, and treat the 85% coverage floor as the target.
+- `docs-sync-audit`, `test-gap-audit` and `github-actions-hardening` report in chat. Don't change workflows, action
+  pins or `.github/dependabot.yml` unless asked.
+- The coverage target is the 85% floor, not 100%.

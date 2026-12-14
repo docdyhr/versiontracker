@@ -115,7 +115,7 @@ repos:
       - id: markdownlint
         args: [--fix]
         language_version: 24.15.0 # node LTS (>=22.13 required by markdownlint-cli); unpinned nodeenv resolves to an unparseable alpha
-        exclude: ^(CHANGELOG.md|.*_STATUS\.md|.*_FIXES\.md|.*_IMPROVEMENTS\.md|.*_SUMMARY\.md|TESTING\.md|CODE_REVIEW_SUMMARY\.md|FINAL_BADGE_STATUS\.md|docs/.*\.md)$
+        exclude: ^(CHANGELOG.md|CLAUDE\.md|.*_STATUS\.md|.*_FIXES\.md|.*_IMPROVEMENTS\.md|.*_SUMMARY\.md|TESTING\.md|CODE_REVIEW_SUMMARY\.md|FINAL_BADGE_STATUS\.md|docs/.*\.md)$
 
   # Check for secrets
   - repo: https://github.com/Yelp/detect-secrets
