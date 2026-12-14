@@ -11,7 +11,7 @@ the wording ([github/awesome-copilot#5858](https://github.com/github/awesome-cop
 files here otherwise; refresh from upstream instead.
 
 Claude Code loads `.claude/skills/` as project skills, and GitHub Copilot (cloud agent, CLI, VS Code agent mode) reads
-it too. Where a skill disagrees with `CLAUDE.md` ("Vendored Agent Skills"), `CLAUDE.md` wins.
+it too. Where a skill disagrees with `AGENTS.md` ("Vendored skills"), `AGENTS.md` wins.
 
 Not vendored:
 

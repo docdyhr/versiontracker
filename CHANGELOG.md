@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one-command form and adds `brew trust --formula docdyhr/tap/macversiontracker` to the two-step form.
 
 ### Changed
+- **`AGENTS.md` is the single agent instruction file**: `CLAUDE.md` is now just `@AGENTS.md`. Rules that ruff, mypy,
+  pre-commit or CI already enforce, the directory tour and the dated status block are gone; the commands, the branch
+  and Dependabot boundaries and the vendored-skill overrides stay. markdownlint skips `CLAUDE.md`.
 - **Only a release tag or `main` publishes the Homebrew formula**: a `workflow_dispatch` from any other branch is now a
   dry run that regenerates, builds and tests the formula but skips the push to `docdyhr/homebrew-tap`, so a change to
   this workflow can be tried on its branch before it merges.
