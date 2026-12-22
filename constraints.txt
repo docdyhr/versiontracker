@@ -28,7 +28,7 @@ psutil>=6.1.0,<8.0.0
 packaging>=26.4,<27.0
 
 # Fuzzy matching dependencies
-rapidfuzz>=3.0.0,<4.0.0
+rapidfuzz>=3.0.0,<5.0.0
 python-Levenshtein>=0.27.5,<1.0.0
 
 # Development dependencies
