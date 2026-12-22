@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Ruff 0.17.7 pin parity**: the same fix for Dependabot PR #409, the `ruff-pre-commit` hook `rev` moved to
   `v0.17.7`. `ruff check --statistics` and `ruff format --check` give identical, clean results under 0.17.6 and
   0.17.7.
+- **Ruff 0.17.8 pin parity**: the same fix for Dependabot PR #417, the `ruff-pre-commit` hook `rev` moved to
+  `v0.17.8`. `ruff check --statistics` and `ruff format --check` give identical, clean results under 0.17.7 and
+  0.17.8.
 - **The Homebrew tap never received 1.2.1**: `release-homebrew.yml` failed on the release event and again on a manual
   dispatch with "Refusing to load formula docdyhr/tap/macversiontracker from untrusted tap docdyhr/tap". The workflow
   was unchanged since its last green run (2026-10-08), but the macOS runner image's Homebrew had moved on: like
