@@ -1,6 +1,8 @@
 """Tests to ensure project configuration consistency."""
 
 import re
+import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -424,6 +426,66 @@ class TestProjectConsistency:
         assert pushing[0].get("if") == "startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'", (
             "The tap push must be limited to release tags and main"
         )
+
+    def test_trufflehog_scan_can_read_its_commits_and_fails_if_it_cannot(self):
+        """Test that the secret scan has the history it needs and fails when it cannot resolve it.
+
+        With a one-commit checkout TruffleHog could not resolve its base commit, read
+        0 bytes and exited 0, so the required check stayed green without scanning.
+        """
+        workflow_path = get_project_root() / ".github" / "workflows" / "security.yml"
+        with open(workflow_path, encoding="utf-8") as f:
+            steps = yaml.safe_load(f)["jobs"]["security"]["steps"]
+        checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+        assert checkout.get("with", {}).get("fetch-depth") == 0, "TruffleHog needs the full history"
+
+        scans = [step for step in steps if step.get("uses", "").startswith("trufflesecurity/trufflehog@")]
+        assert len(scans) == 1, "Expected exactly one TruffleHog step"
+        assert "continue-on-error" not in scans[0]
+        assert "--fail-on-scan-errors" in scans[0]["with"]["extra_args"].split()
+        # The action defaults to the `latest` image; the params step reads the version from the `uses:` line.
+        assert scans[0]["with"]["version"] == "${{ steps.trufflehog_params.outputs.version }}"
+        assert re.fullmatch(r"trufflesecurity/trufflehog@v\d+\.\d+\.\d+", scans[0]["uses"])
+        assert scans[0]["if"] == "always() && steps.trufflehog_params.outputs.skip_scan != 'true'"
+        assert scans[0]["with"]["base"] == "${{ steps.trufflehog_params.outputs.base }}"
+        assert scans[0]["with"]["head"] == "${{ steps.trufflehog_params.outputs.head }}"
+
+    @pytest.mark.parametrize(
+        ("event", "before", "expected"),
+        [
+            ("pull_request", "", {"base": "aaa", "head": "bbb", "skip_scan": "false"}),
+            ("push", "ccc", {"base": "ccc", "head": "ddd", "skip_scan": "false"}),
+            ("schedule", "", {"skip_scan": "true"}),
+        ],
+    )
+    def test_trufflehog_params_step_selects_the_range_and_version(self, tmp_path, event, before, expected):
+        """Run the real parameter script and check the range and version it hands to the scan."""
+        bash = shutil.which("bash")
+        assert bash, "bash is required to run the workflow script"
+        root = get_project_root()
+        steps = yaml.safe_load((root / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8"))
+        steps = steps["jobs"]["security"]["steps"]
+        script = next(step for step in steps if step.get("id") == "trufflehog_params")["run"]
+        for expression, value in {
+            "github.event_name": event,
+            "github.event.pull_request.base.sha": "aaa",
+            "github.event.pull_request.head.sha": "bbb",
+            "github.event.before": before,
+            "github.sha": "ddd",
+        }.items():
+            script = script.replace("${{ " + expression + " }}", value)
+        assert "${{" not in script, "The script uses an expression this test does not substitute"
+
+        output = tmp_path / "output"
+        subprocess.run(
+            [bash, "-e", "-c", script],
+            cwd=root,
+            env={"PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": str(output)},
+            check=True,
+        )
+        scan = next(step for step in steps if step.get("uses", "").startswith("trufflesecurity/trufflehog@"))
+        version = scan["uses"].rpartition("@v")[2]
+        assert dict(line.split("=", 1) for line in output.read_text().splitlines()) == {**expected, "version": version}
 
     def test_release_workflow_runs_once_per_release(self):
         """Test that publishing a release starts one Release run, not two.
