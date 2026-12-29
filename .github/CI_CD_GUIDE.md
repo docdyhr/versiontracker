@@ -41,15 +41,16 @@ VersionTracker uses GitHub Actions for continuous integration and deployment wit
 
 ### 3. Security Pipeline (`security.yml`)
 
-**Triggers**: Push/PR to main branches, manual dispatch, weekly schedule
+**Triggers**: Push/PR to main branches, manual dispatch, daily schedule
 **Purpose**: Comprehensive security analysis
 
 #### Security Tools
 
 - **Bandit**: Python security linter
 - **pip-audit**: Package vulnerability detection
-- **TruffleHog**: Secret detection
-- **Scheduled scans**: Weekly security audits
+- **TruffleHog**: Verified-secret detection over the commits of a push or PR; fails when it
+  cannot clone the repo or resolve that range. Scheduled and manual runs have no commit range and skip it
+- **Scheduled scans**: Daily security audits
 
 #### Security Pipeline Features
 

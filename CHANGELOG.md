@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependabot auto-merge now calls the org workflow.** `.github/workflows/dependabot-auto-merge.yml` is a thin caller of `docdyhr/.github/.github/workflows/dependabot-auto-merge.yml` at `v1.1.0` (pinned by commit SHA) on `pull_request`. The old in-repo workflow ran on `pull_request_target`, which GitHub has blocked on public repositories since 2026-12-02, so it had stopped starting (last run 2026-12-01). Patch updates and minor updates of development dependencies get auto-merge once the required checks pass; majors get the `needs-human` label; anything else, and any `ruff` update, waits for review. It no longer approves the PR. The bump-level logic and its real-run fixtures moved with it (tests now in `docdyhr/.github`); `tests/test_dependabot_auto_merge_workflow.py` keeps only the `setup-python-deps` and constraints checks, as `tests/test_setup_python_deps.py`.
 
 ### Fixed
+- **The TruffleHog secret scan passed without scanning**: `security.yml` checked out one commit, so TruffleHog could
+  not resolve the commit range it was given ("unable to resolve commit: object not found"), read 0 bytes and still
+  exited 0, which kept the required Security Analysis check green. The checkout now fetches full history, and
+  `--fail-on-scan-errors` fails the job when TruffleHog cannot clone the repo or resolve the range. The scanner image
+  now follows the version in the action's `uses:` line; it was running `latest` whatever that line said.
 - **`requirements-dev.lock` pinned a vulnerable `filelock` again**: the lock still held `filelock==4.2.4` (30 OSV
   advisories) after #398 raised the `constraints.txt` floor to `>=4.3.3`. Dependabot cannot alert on it (the lock is
   outside the dependency graph), so only the OSV cross-check saw it. Regenerated with

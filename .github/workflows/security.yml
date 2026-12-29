@@ -80,6 +80,17 @@ jobs:
         id: trufflehog_params
         if: always()
         run: |
+          # The action runs the `latest` image unless told otherwise. Read the
+          # version from its own `uses:` line, the one pin Dependabot bumps.
+          VERSION=$(sed -nE \
+            's|^ *uses: trufflesecurity/trufflehog@v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' \
+            .github/workflows/security.yml)
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected exactly one trufflehog@vX.Y.Z pin in security.yml, got '$VERSION'."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
           if [ "${{ github.event_name }}" == "pull_request" ]; then
             # For PRs, use the actual base and head commits
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -114,7 +125,10 @@ jobs:
           path: ./
           base: ${{ steps.trufflehog_params.outputs.base }}
           head: ${{ steps.trufflehog_params.outputs.head }}
-          extra_args: --debug --only-verified
+          version: ${{ steps.trufflehog_params.outputs.version }}
+          # Without --fail-on-scan-errors a scan that could not read the commits
+          # logs the error, reports 0 secrets and exits 0.
+          extra_args: --debug --only-verified --fail-on-scan-errors
 
       - name: Upload security reports
         uses: actions/upload-artifact@v7
